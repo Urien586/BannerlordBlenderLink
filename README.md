@@ -35,3 +35,14 @@ for a fresh copy (`MetaMesh.GetCopy`).
 
 ## Naming
 Objects `foo`, `foo.lod1`, `foo_lod2` go into one file `foo.fbx` = meta mesh `foo`.
+
+## Tests (no Modding Kit needed)
+- `tests\run-harness.ps1`: loads the real `BlenderLink.dll` from a folder named `Win64_Shipping_wEditor`,
+  checks the protocol, timeouts, slow clients, job queue and unload, then runs the real add-on in headless
+  Blender against it (LOD grouping, hidden LODs, Edit Mode, temp files).
+- `tests\run-ingame.ps1`: starts the normal game client with the `BlenderLinkTest` module, which runs the
+  module's real mesh swap and tick path on a scene in the running engine and writes `result.txt`.
+  Close Bannerlord first; Steam must be running.
+
+Not covered without the editor: whether `CheckResourceModifications()` really reimports a changed FBX in
+the Modding Kit, and whether the 1.5 s wait is long enough.

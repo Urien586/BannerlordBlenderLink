@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Module>
+	<Name value="BlenderLinkTest"/>
+	<Id value="BlenderLinkTest"/>
+	<Version value="v0.1.0"/>
+	<DefaultModule value="false"/>
+	<ModuleCategory value="Singleplayer"/>
+	<Official value="false"/>
+	<DependedModules>
+		<DependedModule Id="Native"/>
+	</DependedModules>
+	<SubModules>
+		<SubModule>
+			<Name value="BlenderLinkTest"/>
+			<DLLName value="BlenderLinkTest.dll"/>
+			<SubModuleClassType value="BlenderLinkTest.TestSubModule"/>
+			<Tags>
+				<Tag key="DedicatedServerType" value="none"/>
+			</Tags>
+		</SubModule>
+	</SubModules>
+</Module>

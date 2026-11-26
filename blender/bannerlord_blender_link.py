@@ -21,11 +21,11 @@ _SAFE_RX = re.compile(r"[^A-Za-z0-9_.\-]")
 
 
 def meta_mesh_name(obj_name):
-    """Bannerlord groups 'foo', 'foo.lod1' ... into meta mesh 'foo'."""
-    return _LOD_RX.sub("", _SAFE_RX.sub("_", obj_name))
+    """Bannerlord groups 'foo', 'foo.lod1' ... into meta mesh 'foo'. Max 128 chars, like the module's name check."""
+    return _LOD_RX.sub("", _SAFE_RX.sub("_", obj_name))[:128]
 
 
-def send(line, timeout=2.0):
+def send(line, timeout=5.0):
     with socket.create_connection(("127.0.0.1", PORT), timeout=timeout) as s:
         s.sendall((line + "\n").encode("utf-8"))
         return s.makefile("r", encoding="utf-8").readline().strip()
@@ -40,41 +40,66 @@ def export_selected(context):
     out_dir = os.path.join(module, "AssetSources", props.subfolder)
     os.makedirs(out_dir, exist_ok=True)
 
+    # Edit Mode: object operators refuse to run and the mesh data is stale until we leave it.
+    if context.mode != "OBJECT":
+        bpy.ops.object.mode_set(mode="OBJECT")
+
+    # Key by lower-case name: Windows file names and the module's name match ignore case.
     groups = {}
     for obj in context.selected_objects:
         if obj.type == "MESH":
-            groups.setdefault(meta_mesh_name(obj.name), []).append(obj)
+            groups.setdefault(meta_mesh_name(obj.name).lower(), []).append(obj)
     if not groups:
         raise RuntimeError("Select at least one mesh object")
+    # The FBX replaces the whole meta mesh, so every LOD of a selected group goes in, selected or not.
+    for obj in context.view_layer.objects:
+        key = meta_mesh_name(obj.name).lower()
+        if obj.type == "MESH" and key in groups and obj not in groups[key]:
+            groups[key].append(obj)
 
     selected = list(context.selected_objects)
     active = context.view_layer.objects.active
+    unhidden = []
     try:
-        for name, objs in groups.items():
-            bpy.ops.object.select_all(action="DESELECT")
+        names = []
+        for objs in groups.values():
+            objs.sort(key=lambda o: o.name)
+            name = meta_mesh_name(objs[0].name)
+            names.append(name)
+            for o in context.view_layer.objects:
+                o.select_set(False)
             for o in objs:
+                if o.hide_get():
+                    o.hide_set(False)
+                    unhidden.append(o)
                 o.select_set(True)
             context.view_layer.objects.active = objs[0]
-            # Write next to the target and rename, so the editor never reads a half-written file.
+            # Write next to the target (without .fbx, so nothing scans it) and rename, so the editor never reads a half-written file.
             final = os.path.join(out_dir, name + ".fbx")
-            tmp = final + ".tmp.fbx"
-            bpy.ops.export_scene.fbx(
-                filepath=tmp,
-                use_selection=True,
-                object_types={"MESH"},
-                apply_scale_options="FBX_SCALE_ALL",
-                mesh_smooth_type="FACE",
-                use_mesh_modifiers=True,
-                bake_anim=False,
-                path_mode="AUTO",
-            )
-            os.replace(tmp, final)
+            tmp = final + ".part"
+            try:
+                bpy.ops.export_scene.fbx(
+                    filepath=tmp,
+                    use_selection=True,
+                    object_types={"MESH"},
+                    apply_scale_options="FBX_SCALE_ALL",
+                    mesh_smooth_type="FACE",
+                    use_mesh_modifiers=True,
+                    bake_anim=False,
+                    path_mode="AUTO",
+                )
+                os.replace(tmp, final)
+            except BaseException:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+                raise
     finally:
-        bpy.ops.object.select_all(action="DESELECT")
-        for o in selected:
-            o.select_set(True)
+        for o in unhidden:
+            o.hide_set(True)
+        for o in context.view_layer.objects:
+            o.select_set(o in selected)
         context.view_layer.objects.active = active
-    return sorted(groups)
+    return sorted(names)
 
 
 def push(context):

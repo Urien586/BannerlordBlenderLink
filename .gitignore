@@ -1,4 +1,9 @@
 src/bin/
 src/obj/
-*.tmp.fbx
+*.fbx.part
 __pycache__/
+tests/Harness/bin/
+tests/Harness/obj/
+tests/e2e_tmp/
+tests/InGame/bin/
+tests/InGame/obj/
