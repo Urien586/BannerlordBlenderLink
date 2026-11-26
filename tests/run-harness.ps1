@@ -1,10 +1,12 @@
 # Off-engine test run for BlenderLink (no Modding Kit needed). Windows PowerShell 5.1.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests\run-harness.ps1
 # Needs: dotnet SDK, game installed (DLL references), Blender (for the end-to-end part; skipped if missing).
-# Exit code = number of failed parts. Takes ~1.5 minutes. Port 52740 must be free (close the Modding Kit first).
+# The vanilla animation part reads the game's animation packages (read-only; -Game, BANNERLORD_DIR or the Steam path).
+# Exit code = number of failed parts. Takes ~2 minutes. Port 52740 must be free (close the Modding Kit first).
 param(
     [string]$Blender = 'C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe',
-    [switch]$SkipBlender
+    [switch]$SkipBlender,
+    [string]$Game = $(if ($env:BANNERLORD_DIR) { $env:BANNERLORD_DIR } else { 'C:\Program Files (x86)\Steam\steamapps\common\Mount & Blade II Bannerlord' })
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -59,10 +61,38 @@ function Run-E2E($label, $extra) {
     $script:fail += [int]($bCode -ne 0) + @(Get-Content $bOut | Where-Object { $_ -match "^E2E_FAIL" }).Count
 }
 
+function Run-BlenderScript($label, $script, $argList, $pattern) {
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $o = Join-Path $tmp ($label + '.txt')
+    $bArgs = @('--background', '--factory-startup', '--python', (Join-Path $repo $script), '--') + $argList
+    $p = Start-Process $Blender -ArgumentList $bArgs -PassThru -WindowStyle Hidden -RedirectStandardOutput $o
+    $null = $p.Handle  # keeps the handle so ExitCode is readable
+    $p.WaitForExit()
+    Get-Content $o | Where-Object { $_ -match $pattern } | Write-Host
+    Write-Host "$label exit code: $($p.ExitCode)"
+    $script:fail += [int]($p.ExitCode -ne 0)
+}
+
 if ($SkipBlender -or -not (Test-Path $Blender)) { Write-Host "`n(Blender part skipped)" }
 else {
     Run-E2E 'normal' @()
     Run-E2E 'idle blocker connection held open' @('--blocker')
+
+    Step 'add-on zip: Install from Disk into an isolated user scripts folder'
+    & (Join-Path $repo 'tools\make-addon-zip.ps1')
+    $env:BANNERLORD_DIR = $Game  # the Blender scripts read the game path from here (Start-Process does not quote args)
+    $us = Join-Path $tmp 'userscripts'
+    New-Item -ItemType Directory -Force $us | Out-Null
+    $env:BLENDER_USER_SCRIPTS = $us
+    try { Run-BlenderScript 'install' 'tests\blender_install_check.py' @((Join-Path $repo 'dist\bannerlord_blender_link.zip')) '^INSTALL_' }
+    finally { Remove-Item Env:BLENDER_USER_SCRIPTS }
+
+    Step 'vanilla animation on real game data (skipped if the game is missing)'
+    if (-not (Test-Path (Join-Path $Game 'Modules\Native\AssetPackages\animations.tpac'))) { Write-Host "(game not found at ${Game}: skipped)" }
+    else {
+        Run-BlenderScript 'tpac_reader' 'tests\test_tpac_reader.py' @() '^(PASS|FAIL|SKIP|took)'
+        Run-BlenderScript 'anim_e2e' 'tests\blender_anim_e2e.py' @() '^ANIM_(PASS|FAIL|SKIP|FAILS)'
+    }
 }
 Write-Host "`nTOTAL failed parts: $fail"
 exit $fail

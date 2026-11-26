@@ -4,7 +4,8 @@ bl_info = {
     "version": (0, 1, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > Bannerlord",
-    "description": "Export selected objects to a Bannerlord module's AssetSources and tell the open Modding Kit editor to reload them",
+    "description": "Export selected objects to a Bannerlord module's AssetSources and tell the open Modding Kit editor "
+                   "to reload them; preview vanilla game animations on your rig",
     "category": "Import-Export",
 }
 
@@ -14,6 +15,8 @@ import socket
 
 import bpy
 from bpy.app.handlers import persistent
+
+from . import anim_ui
 
 PORT = 52740  # must match BlenderLink.SubModule.Port
 _LOD_RX = re.compile(r"[._]lod\d+$", re.IGNORECASE)
@@ -181,9 +184,11 @@ def register():
         bpy.utils.register_class(c)
     bpy.types.Scene.bl_link = bpy.props.PointerProperty(type=BLLINK_Props)
     bpy.app.handlers.save_post.append(_on_save)
+    anim_ui.register()
 
 
 def unregister():
+    anim_ui.unregister()
     if _on_save in bpy.app.handlers.save_post:
         bpy.app.handlers.save_post.remove(_on_save)
     del bpy.types.Scene.bl_link

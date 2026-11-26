@@ -7,3 +7,4 @@ tests/Harness/obj/
 tests/e2e_tmp/
 tests/InGame/bin/
 tests/InGame/obj/
+dist/
