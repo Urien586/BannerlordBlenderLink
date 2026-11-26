@@ -5,7 +5,7 @@ Press **Send to Bannerlord** in Blender (or turn on *Send on save*): the selecte
 exported as binary FBX into your module's `AssetSources`, and the editor reimports them and
 refreshes them in the open scene. No manual reimport, no editor restart.
 
-Status: **v0.1, not yet tested inside the editor.** The Blender side is tested; the editor side
+Status: **v0.2, live link not yet tested inside the editor.** The Blender side is tested; the editor side
 builds but has not run in the Modding Kit yet.
 
 ## Parts
